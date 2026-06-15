@@ -1,0 +1,11 @@
+/* styles for settings */
+
+.settings-container {
+  max-height: 500px; /* unified max height */
+  overflow-y: auto;
+}
+
+.customization-settings {
+  max-height: 500px; /* unified max height */
+  overflow-y: auto;
+}
