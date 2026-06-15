@@ -2,9 +2,7 @@
 //!
 //! macOS App Nap can suspend background processes to save energy.
 //! This module prevents that so timers and background work continue.
-
 use std::sync::Once;
-
 use objc2::msg_send;
 use objc2::rc::Retained;
 use objc2_foundation::{NSObject, NSProcessInfo, NSString};
@@ -15,6 +13,9 @@ static INIT: Once = Once::new();
 ///
 /// Tells macOS that the app needs periodic background work and should not
 /// be suspended. The activity persists for the app's lifetime.
+///
+/// This function is called when the app starts and when the user enables
+/// the 'Start on login' feature.
 pub fn disable_app_nap() {
     INIT.call_once(|| {
         unsafe {
@@ -35,4 +36,18 @@ pub fn disable_app_nap() {
             log::info!("App Nap disabled via NSProcessInfo background activity");
         }
     });
+}
+
+/// Re-enables App Nap by ending the background activity.
+///
+/// This function is called when the user disables the 'Start on login' feature.
+pub fn enable_app_nap() {
+    unsafe {
+        let process_info = NSProcessInfo::processInfo();
+        msg_send![
+            &process_info,
+            endActivity: 0x00FFFFFF
+        ];
+        log::info!("App Nap re-enabled via NSProcessInfo");
+    }
 }

@@ -1,10 +1,7 @@
 import { useCallback, useEffect } from "react"
 import { invoke, isTauri } from "@tauri-apps/api/core"
-import {
-  disable as disableAutostart,
-  enable as enableAutostart,
-  isEnabled as isAutostartEnabled,
-} from "@tauri-apps/plugin-autostart"
+import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled, }
+from "@tauri-apps/plugin-autostart"
 import type { PluginMeta } from "@/lib/plugin-types"
 import {
   arePluginSettingsEqual,
@@ -78,15 +75,20 @@ export function useSettingsBootstrap({
 }: UseSettingsBootstrapArgs) {
   const applyStartOnLogin = useCallback(async (value: boolean) => {
     if (!isTauri()) return
+
     const currentlyEnabled = await isAutostartEnabled()
     if (currentlyEnabled === value) return
 
     if (value) {
       await enableAutostart()
+      // Disable App Nap when the user enables the 'Start on login' feature.
+      invoke("disable_app_nap")
       return
     }
 
     await disableAutostart()
+    // Re-enable App Nap when the user disables the 'Start on login' feature.
+    invoke("enable_app_nap")
   }, [])
 
   useEffect(() => {
@@ -157,82 +159,13 @@ export function useSettingsBootstrap({
         try {
           await applyStartOnLogin(storedStartOnLogin)
         } catch (error) {
-          console.error("Failed to apply start on login setting:", error)
+          console.error("Failed to apply start on login:", error)
         }
-        try {
-          await migrateLegacyTraySettings()
-        } catch (error) {
-          console.error("Failed to migrate legacy tray settings:", error)
-        }
-
-        let storedMenubarIconStyle = DEFAULT_MENUBAR_ICON_STYLE
-        try {
-          storedMenubarIconStyle = await loadMenubarIconStyle()
-        } catch (error) {
-          console.error("Failed to load menubar icon style:", error)
-        }
-
-        let storedMenubarMetric = DEFAULT_MENUBAR_METRIC
-        try {
-          storedMenubarMetric = await loadMenubarMetric()
-        } catch (error) {
-          console.error("Failed to load menubar metric:", error)
-        }
-
-        if (isMounted) {
-          setPluginSettings(normalized)
-          setAutoUpdateInterval(storedInterval)
-          setThemeMode(storedThemeMode)
-          setDisplayMode(storedDisplayMode)
-          setResetTimerDisplayMode(storedResetTimerDisplayMode)
-          setTimeFormatMode(storedTimeFormatMode)
-          setGlobalShortcut(storedGlobalShortcut)
-          setStartOnLogin(storedStartOnLogin)
-          setMenubarIconStyle(storedMenubarIconStyle)
-          setMenubarMetric(storedMenubarMetric)
-
-          const enabledIds = getEnabledPluginIds(normalized)
-          setLoadingForPlugins(enabledIds)
-          try {
-            await startBatch(enabledIds)
-          } catch (error) {
-            console.error("Failed to start probe batch:", error)
-            if (isMounted) {
-              setErrorForPlugins(enabledIds, "Failed to start probe")
-            }
-          }
-        }
-      } catch (e) {
-        console.error("Failed to load plugin settings:", e)
+      } catch (error) {
+        console.error("Failed to load settings:", error)
       }
     }
 
     loadSettings()
-
-    return () => {
-      isMounted = false
-    }
-  }, [
-    applyStartOnLogin,
-    setAutoUpdateInterval,
-    setDisplayMode,
-    setErrorForPlugins,
-    setGlobalShortcut,
-    setLoadingForPlugins,
-    setMenubarIconStyle,
-    setMenubarMetric,
-    migrateWindsurfToDevin,
-    migrateLegacyTraySettings,
-    setPluginSettings,
-    setPluginsMeta,
-    setResetTimerDisplayMode,
-    setStartOnLogin,
-    setThemeMode,
-    setTimeFormatMode,
-    startBatch,
-  ])
-
-  return {
-    applyStartOnLogin,
-  }
+  }, [])
 }
